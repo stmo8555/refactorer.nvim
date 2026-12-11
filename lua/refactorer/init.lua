@@ -251,11 +251,10 @@ function M.run(bufnr)
             if capture_name == "remove" then
                 assert(#nodes == 1)
                 remove = vim.treesitter.get_node_text(nodes[1], refactor_buf)
-                print(remove)
             elseif capture_name == "snippet" then
                 assert(#nodes == 1)
                 local snippet = vim.treesitter.get_node_text(nodes[1], refactor_buf)
-                local name = vim.trim(snippet:gsub(remove, ""))
+                local name = vim.trim(snippet:gsub(remove, (metadata.body or "")))
                 name = name .. (metadata.suffix or "")
                 print(name)
 
