@@ -206,6 +206,7 @@ local function go_to_snippet()
 
     vim.api.nvim_win_set_cursor(refactor_win, { capture.position.line_start + 1, 0 })
     vim.api.nvim_set_current_win(refactor_win)
+    vim.cmd(":norm zz<cr>")
 end
 
 function M.run(bufnr)
@@ -243,34 +244,48 @@ function M.run(bufnr)
         return
     end
 
-    local remove = ""
 
     for _, match, metadata in query:iter_matches(tree:root(), refactor_buf) do
-        for id, nodes in pairs(match) do
-            local capture_name = query.captures[id]
-            if capture_name == "remove" then
-                assert(#nodes == 1)
-                remove = vim.treesitter.get_node_text(nodes[1], refactor_buf)
-            elseif capture_name == "snippet" then
-                assert(#nodes == 1)
-                local snippet = vim.treesitter.get_node_text(nodes[1], refactor_buf)
-                local name = vim.trim(snippet:gsub(remove, (metadata.body or "")))
-                name = name .. (metadata.suffix or "")
-                print(name)
+        local snippet
+        local remove
 
-                local start_row, _, end_row, _ = nodes[1]:range()
-                local capture = {
-                    name = name,
-                    position = {
-                        line_start = start_row,
-                        line_end = end_row,
-                    }
-                }
-                table.insert(captures, capture)
-            else
-                assert(false, "Unreachable")
+        for id, nodes in pairs(match) do
+            assert(#nodes == 1)
+
+            local capture_name = query.captures[id]
+
+            if capture_name == "remove" then
+                remove = nodes[1]
+            elseif capture_name == "snippet" then
+                snippet = nodes[1]
             end
         end
+
+        assert(snippet)
+
+        local name = vim.treesitter.get_node_text(snippet, refactor_buf)
+
+        if remove then
+            local _, _, offset = snippet:start()
+            local _, _, start_byte = remove:start()
+            local _, _, end_byte = remove:end_()
+
+            name = name:sub(1, start_byte - offset)
+                .. (metadata.body or "")
+                .. name:sub(end_byte - offset + 1)
+        end
+
+        name = vim.trim(name) .. (metadata.suffix or "")
+
+        local start_row, _, end_row, _ = snippet:range()
+
+        table.insert(captures, {
+            name = name,
+            position = {
+                line_start = start_row,
+                line_end = end_row,
+            },
+        })
     end
 
     render()
