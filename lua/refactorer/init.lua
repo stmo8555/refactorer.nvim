@@ -1,10 +1,11 @@
 local M = {}
 
 function M.setup()
-    print("setup")
     vim.api.nvim_create_user_command("Refactor", function() M.run() end, {})
     vim.keymap.set("n", "<leader>p", ":Refactor<cr>", {})
 end
+
+M.setup()
 
 local captures = {}
 local cut_snippet
@@ -242,19 +243,22 @@ function M.run(bufnr)
         return
     end
 
-    for _, match, _ in query:iter_matches(tree:root(), refactor_buf) do
-        local name = ""
+    local remove = ""
+
+    for _, match, metadata in query:iter_matches(tree:root(), refactor_buf) do
         for id, nodes in pairs(match) do
             local capture_name = query.captures[id]
-            if capture_name == "name" then
-                for i, node in ipairs(nodes) do
-                    if i > 1 then
-                        name = name .. " "
-                    end
-                    name = name .. vim.treesitter.get_node_text(node, refactor_buf)
-                end
-            elseif capture_name == "start" then
+            if capture_name == "remove" then
                 assert(#nodes == 1)
+                remove = vim.treesitter.get_node_text(nodes[1], refactor_buf)
+                print(remove)
+            elseif capture_name == "snippet" then
+                assert(#nodes == 1)
+                local snippet = vim.treesitter.get_node_text(nodes[1], refactor_buf)
+                local name = snippet:gsub(remove, "")
+                name = name .. (metadata.suffix or "")
+                print(name)
+
                 local start_row, _, end_row, _ = nodes[1]:range()
                 local capture = {
                     name = name,
@@ -264,16 +268,6 @@ function M.run(bufnr)
                     }
                 }
                 table.insert(captures, capture)
-            elseif capture_name == "remove" then
-                for i, node in ipairs(nodes) do
-                    -- if i > 1 then
-                    --     name = name .. " "
-                    -- end
-                    name = name .. vim.treesitter.get_node_text(node, refactor_buf)
-                    vim.print(name)
-                end
-
-                return
             else
                 assert(false, "Unreachable")
             end
