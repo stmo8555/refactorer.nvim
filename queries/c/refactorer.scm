@@ -1,0 +1,7 @@
+(translation_unit (struct_specifier body: (_) @remove) @snippet)
+(translation_unit (type_definition (struct_specifier body: (_) @remove)) @snippet)
+(translation_unit (type_definition (enum_specifier body: (_) @remove)) @snippet)
+(translation_unit (enum_specifier body: (_) @remove) @snippet)
+(translation_unit (declaration) @snippet)
+(translation_unit (comment) @snippet)
+(translation_unit (function_definition body: (_) @remove) @snippet)
