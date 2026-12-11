@@ -264,6 +264,16 @@ function M.run(bufnr)
                     }
                 }
                 table.insert(captures, capture)
+            elseif capture_name == "remove" then
+                for i, node in ipairs(nodes) do
+                    -- if i > 1 then
+                    --     name = name .. " "
+                    -- end
+                    name = name .. vim.treesitter.get_node_text(node, refactor_buf)
+                    vim.print(name)
+                end
+
+                return
             else
                 assert(false, "Unreachable")
             end
