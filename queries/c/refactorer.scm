@@ -4,4 +4,4 @@
 (translation_unit (enum_specifier body: (_) @remove) @snippet (#set! suffix ";") (#set! body "{...}"))
 (translation_unit (declaration) @snippet)
 (translation_unit (comment) @snippet)
-(translation_unit (function_definition body: (_) @remove) @snippet (#set! body "{...}"))
+(translation_unit (function_definition body: (_) @remove) @snippet (#set! suffix ";") (#set! body "{...}"))
