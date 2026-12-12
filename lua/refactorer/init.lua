@@ -75,6 +75,7 @@ function insert_above()
     M.run(refactor_buf)
 end
 
+-- TODO: Simplify or use insert_above/below instead
 local function swap_place_in_buffer(upper, lower)
     local new_lines = {}
     for _ = 1, lower.line_end - upper.line_start do
