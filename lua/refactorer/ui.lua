@@ -12,6 +12,9 @@ function M.open()
 
         vim.api.nvim_buf_attach(state.refactor_buf, false, {
             on_lines = function()
+                if not vim.api.nvim_buf_is_valid(state.plugin_buf) then
+                    return true
+                end
                 vim.schedule(function()
                     parser.parse()
                     M.render()
@@ -20,7 +23,9 @@ function M.open()
         })
     end
 
-    state.window = vim.api.nvim_open_win(state.plugin_buf, true, { split = "right" })
+    if not vim.api.nvim_win_is_valid(state.window) then
+        state.window = vim.api.nvim_open_win(state.plugin_buf, true, { split = "right" })
+    end
 end
 
 function M.render()
