@@ -13,7 +13,6 @@ end
 
 M.setup()
 
-
 function M.run()
     state.start()
     parser.parse()

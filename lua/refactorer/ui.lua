@@ -1,6 +1,7 @@
 local M = {}
 
 local state = require("refactorer.session")
+local parser = require("refactorer.parser")
 
 
 function M.open()
@@ -11,8 +12,10 @@ function M.open()
 
         vim.api.nvim_buf_attach(state.refactor_buf, false, {
             on_lines = function()
-                vim.schedule(M.parse)
-                vim.schedule(M.render)
+                vim.schedule(function()
+                    parser.parse()
+                    M.render()
+                end)
             end
         })
     end
