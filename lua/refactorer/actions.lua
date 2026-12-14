@@ -193,7 +193,6 @@ end
 
 function M.insert_space(line_number)
     insert(line_number, { "" })
-    vim.api.nvim_win_set_cursor(state.plugin_buf, { line_number + 1, 0 })
 end
 
 function M.move_many(direction)
