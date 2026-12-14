@@ -14,7 +14,6 @@ function M.parse()
     end
 
     state.lang = parser:lang()
-    vim.bo[state.plugin_buf].filetype = state.lang
     local tree = parser:parse()[1]
     local query = vim.treesitter.query.get(state.lang, "refactorer")
     if not query then

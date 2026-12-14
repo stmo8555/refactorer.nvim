@@ -15,6 +15,7 @@ M.setup()
 
 
 function M.run()
+    state.start()
     parser.parse()
     ui.open()
     ui.render()

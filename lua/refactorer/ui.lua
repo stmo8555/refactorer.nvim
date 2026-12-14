@@ -3,12 +3,9 @@ local M = {}
 local state = require("refactorer.session")
 
 
--- i dont like that open always creates a new buffer
 function M.open()
-    state.refactor_buf = vim.api.nvim_get_current_buf()
-    state.refactor_win = vim.api.nvim_get_current_win()
-
     state.plugin_buf = vim.api.nvim_create_buf(false, true)
+    vim.bo[state.plugin_buf].filetype = state.lang
     vim.bo[state.plugin_buf].modifiable = false
 
     vim.api.nvim_buf_attach(state.refactor_buf, false, {
