@@ -105,11 +105,7 @@ function M.render()
     vim.api.nvim_buf_set_lines(state.plugin_buf, 0, -1, false, to_show)
     vim.bo[state.plugin_buf].modifiable = false
 
-    if not state.window or not vim.api.nvim_win_is_valid(state.window) then
-        state.window = vim.api.nvim_open_win(state.plugin_buf, true, { split = "right" })
-    else
-        vim.api.nvim_win_set_buf(state.window, state.plugin_buf)
-    end
+    state.window = vim.api.nvim_open_win(state.plugin_buf, true, { split = "right" })
 end
 
 function M.run()

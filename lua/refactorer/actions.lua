@@ -30,8 +30,6 @@ function M.redo()
 
     vim.api.nvim_buf_set_lines(state.refactor_buf, insert_at, insert_at, true, state.redo_buffer[#state.redo_buffer].snippet)
     table.remove(state.undo_buffer)
-
-    require("refactorer").run(state.refactor_buf)
 end
 
 function M.undo()
@@ -46,7 +44,6 @@ function M.undo()
     vim.api.nvim_buf_set_lines(state.refactor_buf, insert_at, insert_at, true, state.undo_buffer[#state.undo_buffer].snippet)
     table.insert(state.redo_buffer, state.undo_buffer[#state.undo_buffer])
     table.remove(state.undo_buffer)
-    require("refactorer").run(state.refactor_buf)
 end
 
 
@@ -123,7 +120,6 @@ function M.move(direction)
 
     vim.api.nvim_buf_set_lines(state.refactor_buf, start_row, end_row + 1, true, lines)
     vim.api.nvim_win_set_cursor(state.window, rowcol)
-    require("refactorer").run(state.refactor_buf)
 end
 
 function M.insert_below()
