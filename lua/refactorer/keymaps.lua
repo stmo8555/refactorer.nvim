@@ -36,7 +36,7 @@ local function set_insert_keymaps()
 end
 
 function M.attach()
-    if not state.plugin_buf or vim.api.nvim_buf_is_valid(state.plugin_buf) then
+    if not state.plugin_buf or not vim.api.nvim_buf_is_valid(state.plugin_buf) then
         vim.notify("Cannot attach keymaps before plugin buffer is created")
         return
     end
