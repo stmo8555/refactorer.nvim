@@ -105,14 +105,14 @@ function M.render()
     vim.api.nvim_buf_set_lines(state.plugin_buf, 0, -1, false, to_show)
     vim.bo[state.plugin_buf].modifiable = false
 
-    state.window = vim.api.nvim_open_win(state.plugin_buf, true, { split = "right" })
+    if not state.window or not vim.api.nvim_win_is_valid(state.window) then
+        state.window = vim.api.nvim_open_win(state.plugin_buf, true, { split = "right" })
+    end
 end
 
 function M.run()
     if state.plugin_buf and vim.api.nvim_buf_is_valid(state.plugin_buf) then
-        if not vim.api.nvim_win_is_valid(state.window) then
-            M.render()
-        end
+        M.render()
         return
     end
 
