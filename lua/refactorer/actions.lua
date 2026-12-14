@@ -25,7 +25,7 @@ function M.redo()
     vim.api.nvim_buf_set_lines(state.refactor_buf, insert_at, insert_at, true, state.redo_buffer[#state.redo_buffer].snippet)
     table.remove(state.undo_buffer)
 
-    M.run(state.refactor_buf)
+    require("refactorer").run(state.refactor_buf)
 end
 
 function M.undo()
@@ -40,7 +40,7 @@ function M.undo()
     vim.api.nvim_buf_set_lines(state.refactor_buf, insert_at, insert_at, true, state.undo_buffer[#state.undo_buffer].snippet)
     table.insert(state.redo_buffer, state.undo_buffer[#state.undo_buffer])
     table.remove(state.undo_buffer)
-    M.run(state.refactor_buf)
+    require("refactorer").run(state.refactor_buf)
 end
 
 function M.cut(start_line, end_line)
@@ -56,7 +56,7 @@ function M.cut_captures(first, last)
     end
 
     state.cut_snippet = M.cut(state.captures[first].position.line_start, state.captures[last].position.line_end)
-    M.run(state.refactor_buf)
+    require("refactorer").run(state.refactor_buf)
 end
 
 _G.RefactorerCutOperator = function()
@@ -77,7 +77,7 @@ function M.insert_above()
     insert(insert_at, state.cut_snippet)
     state.cut_snippet = nil
 
-    M.run(state.refactor_buf)
+    require("refactorer").run(state.refactor_buf)
 end
 
 function M.move(direction)
@@ -126,7 +126,7 @@ function M.move(direction)
 
     vim.api.nvim_buf_set_lines(state.refactor_buf, start_row, end_row + 1, true, lines)
     vim.api.nvim_win_set_cursor(state.window, rowcol)
-    M.run(state.refactor_buf)
+    require("refactorer").run(state.refactor_buf)
 end
 
 function M.insert_below()
@@ -140,8 +140,6 @@ function M.insert_below()
 
     insert(insert_at, state.cut_snippet)
     state.cut_snippet = nil
-
-    M.run(state.refactor_buf)
 end
 
 function M.focus_snippet()
@@ -171,7 +169,6 @@ function M.focus_snippet()
 
     local function return_to_list()
         vim.api.nvim_buf_delete(state.plugin_buf)
-        M.run(state.refactor_buf)
         vim.api.nvim_win_set_cursor(state.window, cursor)
     end
 
