@@ -4,16 +4,18 @@ local state = require("refactorer.session")
 
 
 function M.open()
-    state.plugin_buf = vim.api.nvim_create_buf(false, true)
-    vim.bo[state.plugin_buf].filetype = state.lang
-    vim.bo[state.plugin_buf].modifiable = false
+    if not vim.api.nvim_buf_is_valid(state.plugin_buf) then
+        state.plugin_buf = vim.api.nvim_create_buf(false, true)
+        vim.bo[state.plugin_buf].filetype = state.lang
+        vim.bo[state.plugin_buf].modifiable = false
 
-    vim.api.nvim_buf_attach(state.refactor_buf, false, {
-        on_lines = function()
-            vim.schedule(M.parse)
-            vim.schedule(M.render)
-        end
-    })
+        vim.api.nvim_buf_attach(state.refactor_buf, false, {
+            on_lines = function()
+                vim.schedule(M.parse)
+                vim.schedule(M.render)
+            end
+        })
+    end
 
     state.window = vim.api.nvim_open_win(state.plugin_buf, true, { split = "right" })
 end
