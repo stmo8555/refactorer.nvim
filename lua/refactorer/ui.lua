@@ -9,6 +9,7 @@ function M.open()
         state.plugin_buf = vim.api.nvim_create_buf(false, true)
         vim.bo[state.plugin_buf].filetype = state.lang
         vim.bo[state.plugin_buf].modifiable = false
+        vim.bo[state.plugin_buf].bufhidden = "wipe"
 
         vim.api.nvim_buf_attach(state.refactor_buf, false, {
             on_lines = function()
