@@ -1,43 +1,81 @@
 local M = {}
 
+local state = require("state").state
+
 function M.setup()
     vim.api.nvim_create_user_command("Refactor", function() M.run() end, {})
     vim.keymap.set("n", "<leader>p", ":Refactor<cr>", {})
+    vim.api.nvim_create_user_command("Debug", function() M.debug_lines() end, {})
 end
 
 M.setup()
 
-local captures = {}
-local cut_snippet
-local window
-local refactor_win
-local refactor_buf
-local plugin_buf
-local lang
+local function save(snippet, line_nr)
+    local data = { snippet = snippet, line_nr = line_nr }
+    table.insert(undo_buffer, data)
+end
 
-local function cut()
-    local rowcol = vim.api.nvim_win_get_cursor(window)
-    local capture_pos = captures[rowcol[1]].position
-    local rows = vim.api.nvim_buf_line_count(refactor_buf)
+local function insert(location, lines)
+    save(lines, location)
+    vim.api.nvim_buf_set_lines(refactor_buf, location, location, true, lines)
+end
 
-
-    cut_snippet = vim.api.nvim_buf_get_lines(refactor_buf, capture_pos.line_start, capture_pos.line_end + 1, true)
-
-    if rowcol[1] ~= rows - 1 then
-        local line_below = vim.api.nvim_buf_get_lines(refactor_buf, capture_pos.line_end + 1, capture_pos.line_end + 2,
-            false)[1]
-        if line_below == "" then
-            capture_pos.line_end = capture_pos.line_end + 1
-        end
+local function redo()
+    vim.notify("Do not use!!! Impl details must be figured out")
+    redo_buffer = {}
+    if #redo_buffer == 0 then
+        vim.notify("Nothing in redo buffer")
+        return
     end
 
-    vim.api.nvim_buf_set_lines(refactor_buf, capture_pos.line_start, capture_pos.line_end + 1, true, {})
+    local insert_at = redo_buffer[#redo_buffer].line_nr
+
+    vim.api.nvim_buf_set_lines(refactor_buf, insert_at, insert_at, true, redo_buffer[#redo_buffer].snippet)
+    table.remove(undo_buffer)
 
     M.run(refactor_buf)
 end
 
+local function undo()
+    vim.notify("Do not use!!! Impl details must be figured out")
+    undo_buffer = {}
+    if #undo_buffer == 0 then
+        vim.notify("Nothing in undo buffer")
+        return
+    end
+
+    local insert_at = undo_buffer[#undo_buffer].line_nr
+    vim.api.nvim_buf_set_lines(refactor_buf, insert_at, insert_at, true, undo_buffer[#undo_buffer].snippet)
+    table.insert(redo_buffer, undo_buffer[#undo_buffer])
+    table.remove(undo_buffer)
+    M.run(refactor_buf)
+end
+
+local function cut(start_line, end_line)
+    local lines = vim.api.nvim_buf_get_lines(refactor_buf, start_line, end_line + 1, true)
+    save(lines, start_line)
+    vim.api.nvim_buf_set_lines(refactor_buf, start_line, end_line + 1, true, {})
+    return lines
+end
+
+local function cut_captures(first, last)
+    if not captures[first] or not captures[last] then
+        return
+    end
+
+    cut_snippet = cut(captures[first].position.line_start, captures[last].position.line_end)
+    M.run(refactor_buf)
+end
+
+_G.RefactorerCutOperator = function()
+    local first = vim.api.nvim_buf_get_mark(0, "[")[1]
+    local last = vim.api.nvim_buf_get_mark(0, "]")[1]
+    cut_captures(first, last)
+end
+
 local function render()
     local to_show = {}
+
     for _, v in ipairs(captures) do
         to_show[#to_show + 1] = v.name
     end
@@ -58,63 +96,38 @@ function insert_above()
         vim.notify("Nothing to paste")
         return
     end
+
     local rowcol = vim.api.nvim_win_get_cursor(window)
+    local insert_at = captures[rowcol[1]].position.line_start
 
-    local capture_start = captures[rowcol[1]].position.line_start
-
-    if rowcol[1] ~= 1 then
-        local line_above = vim.api.nvim_buf_get_lines(refactor_buf, capture_start - 1, capture_start, true)[1]
-        if line_above == "" then
-            table.insert(cut_snippet, 1, "")
-        end
-    end
-
-    vim.api.nvim_buf_set_lines(refactor_buf, capture_start, capture_start, false, cut_snippet)
+    insert(insert_at, cut_snippet)
     cut_snippet = nil
 
     M.run(refactor_buf)
 end
 
--- TODO: Simplify or use insert_above/below instead
-local function swap_place_in_buffer(upper, lower)
-    local new_lines = {}
-    for _ = 1, lower.line_end - upper.line_start do
-        new_lines[#new_lines + 1] = ""
-    end
-
-    local i = 1
-
-    local lines = vim.api.nvim_buf_get_lines(refactor_buf, lower.line_start, lower.line_end + 1, true)
-    for _, line in ipairs(lines) do
-        new_lines[i] = line
-        i = i + 1
-    end
-
-    local step_back = 1
-    i = i + lower.line_start - upper.line_end - step_back
-
-    lines = vim.api.nvim_buf_get_lines(refactor_buf, upper.line_start, upper.line_end + 1, true)
-    for _, line in ipairs(lines) do
-        new_lines[i] = line
-        i = i + 1
-    end
-
-    assert(i - step_back == #new_lines, "Not all lines were added")
-
-    vim.api.nvim_buf_set_lines(refactor_buf, upper.line_start, lower.line_end + 1, true, new_lines)
-end
-
--- TODO: change place in plugin_buf manually instead of reparse.
 local function move(direction)
     local rowcol = vim.api.nvim_win_get_cursor(window)
+    local pos = captures[rowcol[1]].position
+    local start_row
+    local end_row
+
+    local lines = {}
+
     if direction == "up" then
         if rowcol[1] == 1 then
             return
         end
 
-        local upper = captures[rowcol[1] - 1].position
-        local lower = captures[rowcol[1]].position
-        swap_place_in_buffer(upper, lower)
+        local other_pos = captures[rowcol[1] - 1].position
+
+        local snippet = vim.api.nvim_buf_get_lines(refactor_buf, pos.line_start, pos.line_end + 1, true)
+        vim.list_extend(lines, snippet)
+        snippet = vim.api.nvim_buf_get_lines(refactor_buf, other_pos.line_start, other_pos.line_end + 1, true)
+        vim.list_extend(lines, snippet)
+
+        start_row = other_pos.line_start
+        end_row = pos.line_end
 
         rowcol[1] = rowcol[1] - 1
     elseif direction == "down" then
@@ -122,14 +135,22 @@ local function move(direction)
             return
         end
 
-        local upper = captures[rowcol[1]].position
-        local lower = captures[rowcol[1] + 1].position
-        swap_place_in_buffer(upper, lower)
+        local other_pos = captures[rowcol[1] + 1].position
+
+        local snippet = vim.api.nvim_buf_get_lines(refactor_buf, other_pos.line_start, other_pos.line_end + 1, true)
+        vim.list_extend(lines, snippet)
+        snippet = vim.api.nvim_buf_get_lines(refactor_buf, pos.line_start, pos.line_end + 1, true)
+        vim.list_extend(lines, snippet)
+
+        start_row = pos.line_start
+        end_row = other_pos.line_end
+
         rowcol[1] = rowcol[1] + 1
     else
         assert(false, "Unreachable")
     end
 
+    vim.api.nvim_buf_set_lines(refactor_buf, start_row, end_row + 1, true, lines)
     vim.api.nvim_win_set_cursor(window, rowcol)
     M.run(refactor_buf)
 end
@@ -139,15 +160,11 @@ local function insert_below()
         vim.notify("Nothing to paste")
         return
     end
+
     local rowcol = vim.api.nvim_win_get_cursor(window)
-
     local insert_at = captures[rowcol[1]].position.line_end + 1
-    local line_below = vim.api.nvim_buf_get_lines(refactor_buf, insert_at, insert_at + 1, false)[1]
-    if line_below == "" then
-        table.insert(cut_snippet, 1, "")
-    end
 
-    vim.api.nvim_buf_set_lines(refactor_buf, insert_at, insert_at, false, cut_snippet)
+    insert(insert_at, cut_snippet)
     cut_snippet = nil
 
     M.run(refactor_buf)
@@ -210,21 +227,64 @@ local function go_to_snippet()
     vim.cmd(":norm zz<cr>")
 end
 
+function M.insert_space(line_number)
+    insert(line_number, { "" })
+end
+
+local function move_many(direction)
+    local start_line = vim.fn.line("v")
+    local end_line = vim.fn.line(".")
+    if start_line > end_line then
+        start_line, end_line = end_line, start_line
+    end
+    if direction == "up" then
+        vim.print(start_line .. "-" .. end_line)
+    elseif direction == "down" then
+        vim.print(start_line .. "-" .. end_line)
+    else
+        assert(false, "Unreachable")
+    end
+end
+
 function M.run(bufnr)
     if not plugin_buf or not vim.api.nvim_buf_is_valid(plugin_buf) then
         plugin_buf = vim.api.nvim_create_buf(false, true)
         vim.bo[plugin_buf].modifiable = false
-        vim.keymap.set("n", "dd", function() cut() end, { buffer = plugin_buf })
+
+        vim.keymap.set({ "n", "v", "x" }, "d", function()
+            vim.go.operatorfunc = "v:lua.RefactorerCutOperator"
+            return "g@"
+        end, { buffer = plugin_buf, expr = true, desc = "Cut snippets by motion" })
+        vim.keymap.set("n", "dd", function()
+            local first = vim.api.nvim_win_get_cursor(0)[1]
+            local last = math.min(first + vim.v.count1 - 1, #captures)
+            cut_captures(first, last)
+        end, { buffer = plugin_buf, desc = "Cut snippets" })
         vim.keymap.set("n", "p", function() insert_below() end, { buffer = plugin_buf })
         vim.keymap.set("n", "P", function() insert_above() end, { buffer = plugin_buf })
+        vim.keymap.set("n", "o", function()
+            local capture = captures[vim.api.nvim_win_get_cursor(window)[1]]
+            M.insert_space(capture.position.line_end + 1)
+            M.run(refactor_buf)
+        end, { buffer = plugin_buf })
+        vim.keymap.set("n", "O", function()
+            local capture = captures[vim.api.nvim_win_get_cursor(window)[1]]
+            M.insert_space(capture.position.line_start)
+            M.run(refactor_buf)
+        end, { buffer = plugin_buf })
         vim.keymap.set("n", "f", focus_snippet, { buffer = plugin_buf, desc = "Focus snippet" })
         vim.keymap.set("n", "<CR>", go_to_snippet, { buffer = plugin_buf, desc = "Go to snippet" })
 
         vim.keymap.set("n", "<A-j>", function() move("down") end, { buffer = plugin_buf })
         vim.keymap.set("n", "<A-k>", function() move("up") end, { buffer = plugin_buf })
+        vim.keymap.set("v", "<A-j>", function() move_many("down") end, { buffer = plugin_buf })
+        vim.keymap.set("v", "<A-k>", function() move_many("up") end, { buffer = plugin_buf })
+
+        vim.keymap.set("n", "u", function() undo() end, { buffer = plugin_buf })
+        vim.keymap.set("n", "<c-r>", function() redo() end, { buffer = plugin_buf })
     end
 
-    captures = {} -- TODO: Remove
+    captures = {}
 
     bufnr = bufnr or vim.api.nvim_get_current_buf()
     refactor_win = vim.api.nvim_get_current_win()
@@ -280,6 +340,19 @@ function M.run(bufnr)
 
         local start_row, _, end_row, _ = snippet:range()
 
+        if #captures >= 1 then
+            local prev = captures[#captures]
+            for i = 1, start_row - prev.position.line_end - 1 do
+                table.insert(captures, {
+                    name = "",
+                    position = {
+                        line_start = prev.position.line_end + i,
+                        line_end = prev.position.line_end + i,
+                    },
+                })
+            end
+        end
+
         table.insert(captures, {
             name = name,
             position = {
@@ -290,6 +363,21 @@ function M.run(bufnr)
     end
 
     render()
+end
+
+function M.debug_lines()
+    local ns = vim.api.nvim_create_namespace("refactorer.debug")
+    vim.api.nvim_set_hl(0, "RefactorerDebug", { fg = "blue" })
+    vim.api.nvim_buf_clear_namespace(refactor_buf, ns, 0, -1)
+
+    for _, capture in ipairs(captures) do
+        local pos = capture.position
+        vim.api.nvim_buf_set_extmark(refactor_buf, ns, pos.line_start, 0, {
+            end_row = pos.line_end + 1,
+            end_col = 0,
+            hl_group = "RefactorerDebug",
+        })
+    end
 end
 
 return M
