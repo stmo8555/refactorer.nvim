@@ -1,8 +1,7 @@
 local M = {}
 
-local session = require("refactorer.session")
+local state = require("refactorer.session")
 local actions = require("refactorer.actions")
-local state = session.state
 
 function M.setup()
     vim.api.nvim_create_user_command("Refactor", function() M.run() end, {})
@@ -12,7 +11,11 @@ end
 
 M.setup()
 
-function M.render()
+function M.parse()
+    state.captures = {}
+    if not vim.api.nvim_buf_is_valid(state.refactor_buf) then
+        return
+    end
     local parser = vim.treesitter.get_parser(state.refactor_buf)
     if not parser then
         vim.print("NO PARSER!!!")
@@ -84,6 +87,14 @@ function M.render()
             },
         })
     end
+end
+
+function M.render()
+    if not state.captures then
+        vim.notify("no captures. Try call parse")
+        return
+    end
+
     local to_show = {}
 
     for _, v in ipairs(state.captures) do
@@ -101,57 +112,60 @@ function M.render()
     end
 end
 
-function M.run(bufnr)
-    if not state.plugin_buf or not vim.api.nvim_buf_is_valid(state.plugin_buf) then
-        state.plugin_buf = vim.api.nvim_create_buf(false, true)
-        vim.bo[state.plugin_buf].modifiable = false
-
-        vim.keymap.set({ "n", "v", "x" }, "d", function()
-            vim.go.operatorfunc = "v:lua.RefactorerCutOperator"
-            return "g@"
-        end, { buffer = state.plugin_buf, expr = true, desc = "Cut snippets by motion" })
-        vim.keymap.set("n", "dd", function()
-            local first = vim.api.nvim_win_get_cursor(0)[1]
-            local last = math.min(first + vim.v.count1 - 1, #state.captures)
-            actions.cut_captures(first, last)
-        end, { buffer = state.plugin_buf, desc = "Cut snippets" })
-        vim.keymap.set("n", "p", function() actions.insert_below() end, { buffer = state.plugin_buf })
-        vim.keymap.set("n", "P", actions.insert_above, { buffer = state.plugin_buf })
-        vim.keymap.set("n", "o", function()
-            local capture = state.captures[vim.api.nvim_win_get_cursor(state.window)[1]]
-            actions.insert_space(capture.position.line_end + 1)
-            M.run(state.refactor_buf)
-        end, { buffer = state.plugin_buf })
-        vim.keymap.set("n", "O", function()
-            local capture = state.captures[vim.api.nvim_win_get_cursor(state.window)[1]]
-            actions.insert_space(capture.position.line_start)
-            M.run(state.refactor_buf)
-        end, { buffer = state.plugin_buf })
-        vim.keymap.set("n", "f", actions.focus_snippet, { buffer = state.plugin_buf, desc = "Focus snippet" })
-        vim.keymap.set("n", "<CR>", actions.go_to_snippet, { buffer = state.plugin_buf, desc = "Go to snippet" })
-
-        vim.keymap.set("n", "<A-j>", function() actions.move("down") end, { buffer = state.plugin_buf })
-        vim.keymap.set("n", "<A-k>", function() actions.move("up") end, { buffer = state.plugin_buf })
-        vim.keymap.set("v", "<A-j>", function() actions.move_many("down") end, { buffer = state.plugin_buf })
-        vim.keymap.set("v", "<A-k>", function() actions.move_many("up") end, { buffer = state.plugin_buf })
-
-        vim.keymap.set("n", "u", function() actions.undo() end, { buffer = state.plugin_buf })
-        vim.keymap.set("n", "<c-r>", function() actions.redo() end, { buffer = state.plugin_buf })
-
-        vim.api.nvim_buf_attach(bufnr, false, {
-            on_lines = function()
-                M.render()
-            end
-        })
+function M.run()
+    if state.plugin_buf and vim.api.nvim_buf_is_valid(state.plugin_buf) then
+        if not vim.api.nvim_win_is_valid(state.window) then
+            M.render()
+        end
+        return
     end
 
-    state.captures = {}
-
-    bufnr = bufnr or vim.api.nvim_get_current_buf()
+    state.refactor_buf = vim.api.nvim_get_current_buf()
     state.refactor_win = vim.api.nvim_get_current_win()
-    state.refactor_buf = bufnr
 
 
+    state.plugin_buf = vim.api.nvim_create_buf(false, true)
+    vim.bo[state.plugin_buf].modifiable = false
+
+    vim.keymap.set({ "n", "v", "x" }, "d", function()
+        vim.go.operatorfunc = "v:lua.RefactorerCutOperator"
+        return "g@"
+    end, { buffer = state.plugin_buf, expr = true, desc = "Cut snippets by motion" })
+    vim.keymap.set("n", "dd", function()
+        local first = vim.api.nvim_win_get_cursor(0)[1]
+        local last = math.min(first + vim.v.count1 - 1, #state.captures)
+        actions.cut_captures(first, last)
+    end, { buffer = state.plugin_buf, desc = "Cut snippets" })
+    vim.keymap.set("n", "p", function() actions.insert_below() end, { buffer = state.plugin_buf })
+    vim.keymap.set("n", "P", actions.insert_above, { buffer = state.plugin_buf })
+    vim.keymap.set("n", "o", function()
+        local capture = state.captures[vim.api.nvim_win_get_cursor(state.window)[1]]
+        actions.insert_space(capture.position.line_end + 1)
+    end, { buffer = state.plugin_buf })
+    vim.keymap.set("n", "O", function()
+        local capture = state.captures[vim.api.nvim_win_get_cursor(state.window)[1]]
+        actions.insert_space(capture.position.line_start)
+    end, { buffer = state.plugin_buf })
+    vim.keymap.set("n", "f", actions.focus_snippet, { buffer = state.plugin_buf, desc = "Focus snippet" })
+    vim.keymap.set("n", "<CR>", actions.go_to_snippet, { buffer = state.plugin_buf, desc = "Go to snippet" })
+
+    vim.keymap.set("n", "<A-j>", function() actions.move("down") end, { buffer = state.plugin_buf })
+    vim.keymap.set("n", "<A-k>", function() actions.move("up") end, { buffer = state.plugin_buf })
+    vim.keymap.set("v", "<A-j>", function() actions.move_many("down") end, { buffer = state.plugin_buf })
+    vim.keymap.set("v", "<A-k>", function() actions.move_many("up") end, { buffer = state.plugin_buf })
+
+    vim.keymap.set("n", "u", function() actions.undo() end, { buffer = state.plugin_buf })
+    vim.keymap.set("n", "<c-r>", function() actions.redo() end, { buffer = state.plugin_buf })
+
+    vim.api.nvim_buf_attach(state.refactor_buf, false, {
+        on_lines = function()
+            vim.schedule(M.parse)
+            vim.schedule(M.render)
+        end
+    })
+
+
+    M.parse()
     M.render()
 end
 

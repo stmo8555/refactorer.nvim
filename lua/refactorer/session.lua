@@ -1,7 +1,4 @@
-local M = {}
-
-
-M.state = {
+local M = {
     captures = {},
     cut_snippet = {},
     window = -1,

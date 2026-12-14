@@ -1,6 +1,5 @@
 local M = {}
-local session = require("refactorer.session")
-local state = session.state
+local state = require("refactorer.session")
 
 local function save(snippet, line_nr)
     local data = { snippet = snippet, line_nr = line_nr }
@@ -10,6 +9,13 @@ end
 local function insert(location, lines)
     save(lines, location)
     vim.api.nvim_buf_set_lines(state.refactor_buf, location, location, true, lines)
+end
+
+local function cut(start_line, end_line)
+    local lines = vim.api.nvim_buf_get_lines(state.refactor_buf, start_line, end_line + 1, true)
+    save(lines, start_line)
+    vim.api.nvim_buf_set_lines(state.refactor_buf, start_line, end_line + 1, true, {})
+    return lines
 end
 
 function M.redo()
@@ -43,20 +49,13 @@ function M.undo()
     require("refactorer").run(state.refactor_buf)
 end
 
-function M.cut(start_line, end_line)
-    local lines = vim.api.nvim_buf_get_lines(state.refactor_buf, start_line, end_line + 1, true)
-    save(lines, start_line)
-    vim.api.nvim_buf_set_lines(state.refactor_buf, start_line, end_line + 1, true, {})
-    return lines
-end
 
 function M.cut_captures(first, last)
     if not state.captures[first] or not state.captures[last] then
         return
     end
 
-    state.cut_snippet = M.cut(state.captures[first].position.line_start, state.captures[last].position.line_end)
-    require("refactorer").run(state.refactor_buf)
+    state.cut_snippet = cut(state.captures[first].position.line_start, state.captures[last].position.line_end)
 end
 
 _G.RefactorerCutOperator = function()
@@ -76,8 +75,6 @@ function M.insert_above()
 
     insert(insert_at, state.cut_snippet)
     state.cut_snippet = nil
-
-    require("refactorer").run(state.refactor_buf)
 end
 
 function M.move(direction)
