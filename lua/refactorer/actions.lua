@@ -5,8 +5,7 @@ local state = require("refactorer.session")
 ---@param line_nr integer
 ---@param snippet Snippet
 local function insert(line_nr, snippet)
-    local pos = { line_start = line_nr, line_end = line_nr + #snippet }
-    state.changes.add_insert(snippet, pos)
+    state.changes.add_undo({}, line_nr, #snippet)
     vim.api.nvim_buf_set_lines(state.refactor_buf, line_nr, line_nr, true, snippet)
 end
 
@@ -15,7 +14,7 @@ end
 local function cut(pos)
     local snippet = vim.api.nvim_buf_get_lines(state.refactor_buf, pos.line_start, pos.line_end + 1, true)
 
-    state.changes.add_delete(snippet, pos)
+    state.changes.add_undo(snippet, pos.line_start, 0)
     vim.api.nvim_buf_set_lines(state.refactor_buf, pos.line_start, pos.line_end + 1, true, {})
     return snippet
 end
@@ -61,7 +60,6 @@ function M.move(direction)
     ---@type integer, integer
     local start_row, end_row
     local lines = {}
-    local new_pos
 
     if direction == "up" then
         if rowcol[1] == 1 then
@@ -73,11 +71,9 @@ function M.move(direction)
         start_row = capture_above.position.line_start
         end_row = capture.position.line_end
 
-        ---@type Position
         local snippet = vim.api.nvim_buf_get_lines(state.refactor_buf, capture.position.line_start,
             capture.position.line_end + 1, true)
         vim.list_extend(lines, snippet)
-        new_pos = { line_start = start_row, line_end = start_row + #snippet }
 
         snippet = vim.api.nvim_buf_get_lines(state.refactor_buf, capture_above.position.line_start,
             capture_above.position.line_end + 1, true)
@@ -100,14 +96,15 @@ function M.move(direction)
         snippet = vim.api.nvim_buf_get_lines(state.refactor_buf, capture.position.line_start,
             capture.position.line_end + 1, true)
         vim.list_extend(lines, snippet)
-        new_pos = { line_start = end_row - #snippet, line_end = end_row }
 
         rowcol[1] = rowcol[1] + 1
     else
         assert(false, "Unreachable")
     end
 
-    state.changes.add_move(capture.position, new_pos)
+    local old_snippet = vim.api.nvim_buf_get_lines(state.refactor_buf, start_row, end_row + 1, true)
+
+    state.changes.add_undo(old_snippet, start_row, #old_snippet)
     vim.api.nvim_buf_set_lines(state.refactor_buf, start_row, end_row + 1, true, lines)
     vim.api.nvim_win_set_cursor(state.overview_window, rowcol)
 end

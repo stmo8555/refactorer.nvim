@@ -1,7 +1,7 @@
 extern int extern_var;
-
-static int static_var = 123;
 extern int extern_func(int i);
+static int static_var = 123;
+
 struct gurk {
   int a;
 };
@@ -16,7 +16,6 @@ enum WorkDays {
 int my_func(int i);
 
 typedef enum Weekend { SATURDAY, SUNDAY } Weekend_T;
-
 typedef struct object {
   int a;
 } object_t;
