@@ -76,6 +76,28 @@ function M.parse()
                 line_end = end_row,
             },
         })
+
+        for i = 0, state.captures[1].position.line_start - 1 do
+            table.insert(state.captures, {
+                name = "",
+                position = {
+                    line_start = i + 1,
+                    line_end = i + 1,
+                },
+            })
+        end
+
+
+
+        for i = state.captures[#state.captures].position.line_end + 1, vim.api.nvim_buf_line_count(state.refactor_buf)  do
+            table.insert(state.captures, {
+                name = "",
+                position = {
+                    line_start = i,
+                    line_end = i,
+                },
+            })
+        end
     end
 end
 

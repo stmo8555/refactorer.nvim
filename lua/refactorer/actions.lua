@@ -1,16 +1,24 @@
 local M = {}
 local state = require("refactorer.session")
 
+
+---@param line_nr integer
+---@param snippet Snippet
 local function save(snippet, line_nr)
     local data = { snippet = snippet, line_nr = line_nr }
     table.insert(state.undo_buffer, data)
 end
 
-local function insert(location, lines)
-    save(lines, location)
-    vim.api.nvim_buf_set_lines(state.refactor_buf, location, location, true, lines)
+---@param location integer
+---@param snippet Snippet
+local function insert(location, snippet)
+    save(snippet, location)
+    vim.api.nvim_buf_set_lines(state.refactor_buf, location, location, true, snippet)
 end
 
+---@param start_line integer
+---@param end_line integer
+---@return Snippet
 local function cut(start_line, end_line)
     local lines = vim.api.nvim_buf_get_lines(state.refactor_buf, start_line, end_line + 1, true)
     save(lines, start_line)
@@ -28,7 +36,8 @@ function M.redo()
 
     local insert_at = state.redo_buffer[#state.redo_buffer].line_nr
 
-    vim.api.nvim_buf_set_lines(state.refactor_buf, insert_at, insert_at, true, state.redo_buffer[#state.redo_buffer].snippet)
+    vim.api.nvim_buf_set_lines(state.refactor_buf, insert_at, insert_at, true,
+        state.redo_buffer[#state.redo_buffer].snippet)
     table.remove(state.undo_buffer)
 end
 
@@ -41,12 +50,14 @@ function M.undo()
     end
 
     local insert_at = state.undo_buffer[#state.undo_buffer].line_nr
-    vim.api.nvim_buf_set_lines(state.refactor_buf, insert_at, insert_at, true, state.undo_buffer[#state.undo_buffer].snippet)
+    vim.api.nvim_buf_set_lines(state.refactor_buf, insert_at, insert_at, true,
+        state.undo_buffer[#state.undo_buffer].snippet)
     table.insert(state.redo_buffer, state.undo_buffer[#state.undo_buffer])
     table.remove(state.undo_buffer)
 end
 
-
+---@param first integer The line number the snippets start with
+---@param last integer The line number the snippets ends with
 function M.cut_captures(first, last)
     if not state.captures[first] or not state.captures[last] then
         return
@@ -74,6 +85,8 @@ function M.insert_above()
     state.cut_snippet = nil
 end
 
+---@alias Direction "up" | "down"
+---@param direction Direction
 function M.move(direction)
     local rowcol = vim.api.nvim_win_get_cursor(state.window)
     local pos = state.captures[rowcol[1]].position

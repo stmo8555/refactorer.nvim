@@ -1,3 +1,17 @@
+---A snippet of source code represented as lines.
+---@alias Snippet string[]
+
+---@class Position
+---@field line_start integer
+---@field line_end integer
+
+---@class Capture
+---@field name string
+---@field position Position
+
+---@class Session
+---@field captures Capture[]
+---@field cut_snippet Snippet?
 local M = {
     captures = {},
     cut_snippet = {},
