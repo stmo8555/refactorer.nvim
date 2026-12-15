@@ -6,8 +6,7 @@
   "type.checkTableShape": true,
   "type.castNumberToInteger": false,
   "diagnostics.groupFileStatus": {
-    "type-check": "Any",
-    "strong": "Any"
+    "type-check": "Any"
   },
   "diagnostics.groupSeverity": {
     "type-check": "Error",
