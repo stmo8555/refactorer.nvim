@@ -2,6 +2,7 @@ local M = {}
 
 local state = require("refactorer.session")
 
+-- TODO: Clean up this function. especially the insert space loops
 function M.parse()
     state.captures = {}
     if not vim.api.nvim_buf_is_valid(state.refactor_buf) then
@@ -76,28 +77,29 @@ function M.parse()
                 line_end = end_row,
             },
         })
+    end
 
-        for i = 0, state.captures[1].position.line_start - 1 do
-            table.insert(state.captures, {
-                name = "",
-                position = {
-                    line_start = i + 1,
-                    line_end = i + 1,
-                },
-            })
-        end
+    local first_line = state.captures[1].position.line_start - 1
+    for i = 0, first_line, 1 do
+        table.insert(state.captures, 1, {
+            name = "",
+            position = {
+                line_start = i,
+                line_end = i,
+            },
+        })
+    end
 
-
-
-        for i = state.captures[#state.captures].position.line_end + 1, vim.api.nvim_buf_line_count(state.refactor_buf)  do
-            table.insert(state.captures, {
-                name = "",
-                position = {
-                    line_start = i,
-                    line_end = i,
-                },
-            })
-        end
+    local last_line = state.captures[#state.captures].position.line_end + 1 -- 0-based
+    local total_lines = vim.api.nvim_buf_line_count(state.refactor_buf)
+    for i = last_line, total_lines - 1, 1 do
+        table.insert(state.captures, {
+            name = "",
+            position = {
+                line_start = i,
+                line_end = i,
+            },
+        })
     end
 end
 
