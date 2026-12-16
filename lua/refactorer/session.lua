@@ -23,9 +23,12 @@ local M = {
     changes = require("refactorer.changes")
 }
 
-function M.start()
-    M.refactor_buf = vim.api.nvim_get_current_buf()
-    M.refactor_win = vim.api.nvim_get_current_win()
+---@overload fun() -- either both or no params
+---@param bufnr integer
+---@param win integer
+function M.start(bufnr, win)
+    M.refactor_buf = bufnr or vim.api.nvim_get_current_buf()
+    M.refactor_win = win or vim.api.nvim_get_current_win()
 end
 
 return M

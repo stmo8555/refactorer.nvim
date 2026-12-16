@@ -11,5 +11,8 @@
   "diagnostics.groupSeverity": {
     "type-check": "Error",
     "unbalanced": "Error"
-  }
+  },
+    "diagnostics.globals": [
+        "MiniTest"
+    ]
 }

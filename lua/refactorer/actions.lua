@@ -1,3 +1,4 @@
+---@class RefactorerAction
 local M = {}
 local state = require("refactorer.session")
 
