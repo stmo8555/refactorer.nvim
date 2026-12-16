@@ -20,6 +20,7 @@ local function cut(pos)
     return snippet
 end
 
+-- TODO: maybe a tuple instead
 ---@param first integer Index of first capture
 ---@param last integer Index of last capture
 function M.cut_captures(first, last)
@@ -34,71 +35,80 @@ function M.cut_captures(first, last)
     state.cut_snippet = cut(pos)
 end
 
+-- TODO: Move to keymaps
 _G.RefactorerCutOperator = function()
     local first = vim.api.nvim_buf_get_mark(0, "[")[1]
     local last = vim.api.nvim_buf_get_mark(0, "]")[1]
     M.cut_captures(first, last)
 end
 
-function M.insert_above()
+---@param capture_index integer
+function M.paste_above(capture_index)
     if not state.cut_snippet then
         vim.notify("Nothing to paste")
         return
     end
 
-    local rowcol = vim.api.nvim_win_get_cursor(state.overview_window)
-    local insert_at = state.captures[rowcol[1]].position.line_start
+    local insert_at = state.captures[capture_index].position.line_start
 
     insert(insert_at, state.cut_snippet)
 end
 
----@alias Direction "up" | "down"
----@param direction Direction
-function M.move(direction)
-    ---@type Position
-    local rowcol = vim.api.nvim_win_get_cursor(state.overview_window)
-    local capture = state.captures[rowcol[1]]
+---@param list integer[]
+---@return boolean
+local function is_sorted(list)
+    for i = 2, #list do
+        if list[i] < list[i - 1] then
+            return false
+        end
+    end
+    return true
+end
+---@param capture_indices integer[]
+---@param direction "up" | "down"
+function M.move(capture_indices, direction)
+    assert(#capture_indices > 0, "Must be atleast one capture index")
+    assert(is_sorted(capture_indices), "capture indices must be sorted")
+
     ---@type integer, integer
     local start_row, end_row
     local lines = {}
 
+    local first = capture_indices[1]
+    local last = capture_indices[#capture_indices]
     if direction == "up" then
-        if rowcol[1] == 1 then
+        if first == 1 then
             return
         end
 
-        local capture_above = state.captures[rowcol[1] - 1]
+        local capture_above = state.captures[first - 1]
 
         start_row = capture_above.position.line_start
-        end_row = capture.position.line_end
+        end_row = state.captures[last].position.line_end
 
-        local snippet = vim.api.nvim_buf_get_lines(state.refactor_buf, capture.position.line_start,
-            capture.position.line_end + 1, true)
+        local snippet = vim.api.nvim_buf_get_lines(state.refactor_buf, state.captures[first].position.line_start,
+            state.captures[last].position.line_end + 1, true)
         vim.list_extend(lines, snippet)
 
         snippet = vim.api.nvim_buf_get_lines(state.refactor_buf, capture_above.position.line_start,
             capture_above.position.line_end + 1, true)
         vim.list_extend(lines, snippet)
-
-        rowcol[1] = rowcol[1] - 1
     elseif direction == "down" then
-        if rowcol[1] == #state.captures then
+        if last == #state.captures then
             return
         end
 
-        local capture_below = state.captures[rowcol[1] + 1]
+        local capture_below = state.captures[last + 1]
 
-        start_row = capture.position.line_start
+        start_row = state.captures[first].position.line_start
         end_row = capture_below.position.line_end
 
         local snippet = vim.api.nvim_buf_get_lines(state.refactor_buf, capture_below.position.line_start,
             capture_below.position.line_end + 1, true)
         vim.list_extend(lines, snippet)
-        snippet = vim.api.nvim_buf_get_lines(state.refactor_buf, capture.position.line_start,
-            capture.position.line_end + 1, true)
+        snippet = vim.api.nvim_buf_get_lines(state.refactor_buf, state.captures[first].position.line_start,
+            state.captures[last].position.line_end + 1, true)
         vim.list_extend(lines, snippet)
-
-        rowcol[1] = rowcol[1] + 1
     else
         assert(false, "Unreachable")
     end
@@ -107,24 +117,24 @@ function M.move(direction)
 
     state.changes.add_undo(old_snippet, start_row, #old_snippet)
     vim.api.nvim_buf_set_lines(state.refactor_buf, start_row, end_row + 1, true, lines)
-    vim.api.nvim_win_set_cursor(state.overview_window, rowcol)
 end
 
-function M.insert_below()
+---@param capture_index integer
+function M.paste_below(capture_index)
     if not state.cut_snippet then
         vim.notify("Nothing to paste")
         return
     end
 
-    local rowcol = vim.api.nvim_win_get_cursor(state.overview_window)
-    local insert_at = state.captures[rowcol[1]].position.line_end + 1
+    local insert_at = state.captures[capture_index].position.line_end + 1
 
     insert(insert_at, state.cut_snippet)
 end
 
-function M.focus_snippet()
-    local cursor = vim.api.nvim_win_get_cursor(state.overview_window)
-    local capture = state.captures[cursor[1]]
+-- TODO: should maybe be moved to another file
+---@param capture_index integer
+function M.focus_snippet(capture_index)
+    local capture = state.captures[capture_index]
     if not capture then
         return
     end
@@ -149,7 +159,6 @@ function M.focus_snippet()
 
     local function return_to_list()
         vim.api.nvim_buf_delete(focus_buf)
-        vim.api.nvim_win_set_cursor(state.overview_window, cursor)
     end
 
     vim.api.nvim_create_autocmd("BufWriteCmd", {
@@ -168,6 +177,7 @@ function M.focus_snippet()
     vim.api.nvim_win_set_buf(state.overview_window, focus_buf)
 end
 
+-- TODO: should it really be here? knows about windows
 function M.go_to_snippet()
     local cursor = vim.api.nvim_win_get_cursor(state.overview_window)
     local capture = state.captures[cursor[1]]
@@ -178,8 +188,16 @@ function M.go_to_snippet()
     vim.cmd(":norm zz<cr>")
 end
 
-function M.insert_space(line_number)
-    insert(line_number, { "" })
+---@param capture_index integer
+function M.insert_space_above(capture_index)
+    assert(capture_index > 0 and capture_index <= #state.captures, "capture index is not inside range of captures")
+    insert(state.captures[capture_index].position.line_start, { "" })
+end
+
+---@param capture_index integer
+function M.insert_space_below(capture_index)
+    assert(capture_index > 0 and capture_index <= #state.captures, "capture index is not inside range of captures")
+    insert(state.captures[capture_index].position.line_end + 1, { "" })
 end
 
 function M.undo()
@@ -195,20 +213,4 @@ function M.redo()
         state.cut_snippet = snippet
     end
 end
-
-function M.move_many(direction)
-    local start_line = vim.fn.line("v")
-    local end_line = vim.fn.line(".")
-    if start_line > end_line then
-        start_line, end_line = end_line, start_line
-    end
-    if direction == "up" then
-        vim.print(start_line .. "-" .. end_line)
-    elseif direction == "down" then
-        vim.print(start_line .. "-" .. end_line)
-    else
-        assert(false, "Unreachable")
-    end
-end
-
 return M
