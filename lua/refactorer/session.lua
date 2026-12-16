@@ -12,6 +12,8 @@
 ---@class Session
 ---@field captures Capture[]
 ---@field cut_snippet Snippet?
+---@field undo_buffer Change[]
+---@field redo_buffer Change[]
 local M = {
     captures = {},
     cut_snippet = {},
@@ -23,12 +25,9 @@ local M = {
     changes = require("refactorer.changes")
 }
 
----@overload fun() -- either both or no params
----@param bufnr integer
----@param win integer
-function M.start(bufnr, win)
-    M.refactor_buf = bufnr or vim.api.nvim_get_current_buf()
-    M.refactor_win = win or vim.api.nvim_get_current_win()
+function M.start()
+    M.refactor_buf = vim.api.nvim_get_current_buf()
+    M.refactor_win = vim.api.nvim_get_current_win()
 end
 
 return M
