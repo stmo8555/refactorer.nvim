@@ -15,7 +15,9 @@ end
 local function cut(pos)
     local snippet = vim.api.nvim_buf_get_lines(state.refactor_buf, pos.line_start, pos.line_end + 1, true)
 
-    state.changes.add_undo(snippet, pos.line_start, 0)
+    -- Neovim keeps one empty line when the entire buffer is cut.
+    local cuts_all = #snippet == vim.api.nvim_buf_line_count(state.refactor_buf)
+    state.changes.add_undo(snippet, pos.line_start, cuts_all and 1 or 0)
     vim.api.nvim_buf_set_lines(state.refactor_buf, pos.line_start, pos.line_end + 1, true, {})
     return snippet
 end
@@ -50,7 +52,17 @@ function M.paste_above(capture_index)
     end
 
     local insert_at = state.captures[capture_index].position.line_start
+    insert(insert_at, state.cut_snippet)
+end
 
+---@param capture_index integer
+function M.paste_below(capture_index)
+    if not state.cut_snippet then
+        vim.notify("Nothing to paste")
+        return
+    end
+
+    local insert_at = state.captures[capture_index].position.line_end + 1
     insert(insert_at, state.cut_snippet)
 end
 
@@ -64,6 +76,7 @@ local function is_sorted(list)
     end
     return true
 end
+
 ---@param capture_indices integer[]
 ---@param direction "up" | "down"
 function M.move(capture_indices, direction)
@@ -117,18 +130,6 @@ function M.move(capture_indices, direction)
 
     state.changes.add_undo(old_snippet, start_row, #old_snippet)
     vim.api.nvim_buf_set_lines(state.refactor_buf, start_row, end_row + 1, true, lines)
-end
-
----@param capture_index integer
-function M.paste_below(capture_index)
-    if not state.cut_snippet then
-        vim.notify("Nothing to paste")
-        return
-    end
-
-    local insert_at = state.captures[capture_index].position.line_end + 1
-
-    insert(insert_at, state.cut_snippet)
 end
 
 -- TODO: should maybe be moved to another file
@@ -213,4 +214,5 @@ function M.redo()
         state.cut_snippet = snippet
     end
 end
+
 return M
