@@ -1,6 +1,6 @@
 ---@type RefactorerAction
 local actions
----@type Session
+---@type RefactorerSession
 local session
 
 local T = MiniTest.new_set({

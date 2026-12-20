@@ -47,7 +47,7 @@ end
 ---@param capture_index integer
 function M.paste_above(capture_index)
     if not state.cut_snippet then
-        vim.notify("Nothing to paste")
+        -- vim.notify("Nothing to paste")
         return
     end
 
@@ -58,7 +58,7 @@ end
 ---@param capture_index integer
 function M.paste_below(capture_index)
     if not state.cut_snippet then
-        vim.notify("Nothing to paste")
+        -- vim.notify("Nothing to paste")
         return
     end
 

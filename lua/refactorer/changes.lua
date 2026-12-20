@@ -40,7 +40,7 @@ function M.undo(bufnr)
     local change = undo_buffer[#undo_buffer]
 
     if not change then
-        vim.notify("Nothing in undo buffer", vim.log.levels.INFO)
+        -- vim.notify("Nothing in undo buffer", vim.log.levels.INFO)
         return
     end
 
@@ -53,7 +53,7 @@ end
 function M.redo(bufnr)
     local change = redo_buffer[#redo_buffer]
     if not change then
-        vim.notify("Nothing in redo buffer", vim.log.levels.INFO)
+        -- vim.notify("Nothing in redo buffer", vim.log.levels.INFO)
         return
     end
 

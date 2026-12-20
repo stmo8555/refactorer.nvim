@@ -1,3 +1,4 @@
+---@class RefacoterParser
 local M = {}
 
 local state = require("refactorer.session")
@@ -6,6 +7,7 @@ local state = require("refactorer.session")
 function M.parse()
     state.captures = {}
     if not vim.api.nvim_buf_is_valid(state.refactor_buf) then
+        vim.print("NOT a valid buffer!!!")
         return
     end
     local parser = vim.treesitter.get_parser(state.refactor_buf)
@@ -23,18 +25,52 @@ function M.parse()
     end
 
 
+    -- Quantified patterns produce several matches per node; keep only the
+    -- match with the most @remove captures for each snippet node.
+    local best = {}
     for _, match, metadata in query:iter_matches(tree:root(), state.refactor_buf) do
         local snippet
-        local remove
+        local n_remove = 0
+        for id, nodes in pairs(match) do
+            local capture_name = query.captures[id]
+            if capture_name == "snippet" then
+                assert(#nodes == 1)
+                snippet = nodes[1]
+            elseif capture_name == "remove" then
+                n_remove = n_remove + #nodes
+            end
+        end
+        if snippet then
+            local key = snippet:id()
+            if not best[key] or n_remove > best[key].n_remove then
+                best[key] = { snippet = snippet, match = match, metadata = metadata, n_remove = n_remove }
+            end
+        end
+    end
+
+    local entries = {}
+    for _, entry in pairs(best) do
+        table.insert(entries, entry)
+    end
+    table.sort(entries, function(a, b)
+        return (a.snippet:start()) < (b.snippet:start())
+    end)
+
+    for _, entry in ipairs(entries) do
+        local match = entry.match
+        local metadata = entry.metadata
+        ---@type TSNode
+        local snippet
+        ---@type TSNode[]
+        local removes = {}
 
         for id, nodes in pairs(match) do
-            assert(#nodes == 1)
-
             local capture_name = query.captures[id]
 
             if capture_name == "remove" then
-                remove = nodes[1]
+                vim.list_extend(removes, nodes)
             elseif capture_name == "snippet" then
+                assert(#nodes == 1)
                 snippet = nodes[1]
             end
         end
@@ -42,18 +78,36 @@ function M.parse()
         assert(snippet)
 
         local name = vim.treesitter.get_node_text(snippet, state.refactor_buf)
+        local new_name = ""
+        local _, _, offset = snippet:start()
+        if #removes > 0 then
+            local _, _, body_start = removes[1]:start()
 
-        if remove then
-            local _, _, offset = snippet:start()
-            local _, _, start_byte = remove:start()
-            local _, _, end_byte = remove:end_()
+            -- int a() {};
+            --         ^
+            --         8
 
-            name = name:sub(1, start_byte - offset)
-                .. (metadata.body or "")
-                .. name:sub(end_byte - offset + 1)
+            local pos = body_start - offset
+            new_name = name:sub(1, pos) .. (metadata.body or "")
+
+            for _, node in ipairs(removes) do
+                local _, _, curr_start = node:start()
+                local _, _, curr_end = node:end_()
+                if pos ~= curr_start - offset then
+                    new_name = new_name .. name:sub(pos, curr_start - offset)
+                end
+
+                pos = curr_end - offset + 1
+            end
+
+            if pos < #name then
+                new_name = new_name .. name:sub(pos, #name)
+            end
+            name = new_name
         end
 
-        name = vim.trim(name) .. (metadata.suffix or "")
+        name = name:gsub("%s+", " ")
+        name = name .. (metadata.suffix or "")
 
         local start_row, _, end_row, _ = snippet:range()
 
@@ -80,7 +134,7 @@ function M.parse()
     end
 
     local first_line = state.captures[1].position.line_start - 1
-    for i = 0, first_line, 1 do
+    for i = first_line, 0, -1 do
         table.insert(state.captures, 1, {
             name = "",
             position = {

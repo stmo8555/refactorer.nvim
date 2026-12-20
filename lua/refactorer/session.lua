@@ -9,7 +9,7 @@
 ---@field name string
 ---@field position Position
 
----@class Session
+---@class RefactorerSession
 ---@field captures Capture[]
 ---@field cut_snippet Snippet?
 ---@field undo_buffer Change[]
