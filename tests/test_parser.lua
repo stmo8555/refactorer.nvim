@@ -35,7 +35,6 @@ T["Parse c"] = function()
 
 
 
-    vim.print(state.captures)
     for i, capture in ipairs(state.captures) do
         eq(expected_lines[i], capture.name)
         local splitted = vim.split(pos[i], "-")
@@ -69,28 +68,40 @@ T["Parse c with spaces"] = function()
     eq(#expected_lines, #state.captures)
 end
 
-T["Parse lua"] = function()
-    local lines = vim.fn.readfile('tests/parser/lua/source.lua')
-    local expected_lines = vim.fn.readfile('tests/parser/lua/expected.lua')
-    local pos = vim.fn.readfile('tests/parser/lua/pos')
+---Run a fixture-based parser test.
+---@param lang string filetype to set on the buffer
+---@param dir string path to directory containing source, expected, pos
+local function run_fixture(lang, dir)
+    local lines = vim.fn.readfile(dir .. '/source.' .. lang)
+    local expected_lines = vim.fn.readfile(dir .. '/expected.' .. lang)
+    local pos = vim.fn.readfile(dir .. '/pos')
     vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-    vim.bo[buf].filetype = "lua"
+    vim.bo[buf].filetype = lang
     parser.parse()
 
-    -- vim.print(state.captures)
+    eq(#expected_lines, #state.captures, { fail_reason = 'capture count mismatch' })
+    eq(#pos, #state.captures, { fail_reason = 'pos count mismatch' })
 
     for i, capture in ipairs(state.captures) do
-        eq(expected_lines[i], capture.name)
-        local splitted = vim.split(pos[i], "-")
-        assert(#splitted, "test file have wrong format. Needs to be \"num1-num2\"")
+        eq(expected_lines[i], capture.name, { fail_reason = 'capture ' .. i .. ' name mismatch' })
+        local splitted = vim.split(pos[i], '-')
+        assert(#splitted == 2, 'pos file wrong format. Needs to be "num1-num2"')
         local first, last = tonumber(splitted[1]), tonumber(splitted[2])
 
-
-        eq(first, capture.position.line_start, {fail_reason = "Line start differs from expected for capture: " .. i})
-        eq(last, capture.position.line_end, {fail_reason = "Line end differs from expected for capture: " .. i})
+        eq(first, capture.position.line_start, { fail_reason = 'capture ' .. i .. ' line_start mismatch' })
+        eq(last, capture.position.line_end, { fail_reason = 'capture ' .. i .. ' line_end mismatch' })
     end
+end
 
-    eq(#expected_lines, #state.captures)
-    eq(#pos, #state.captures)
+-- Lua fixtures: auto-discover each subdirectory under cases/
+local cases_dir = 'tests/parser/lua/cases'
+local case_dirs = vim.fn.globpath(cases_dir, '*', 0, 1)
+table.sort(case_dirs)
+
+for _, case_dir in ipairs(case_dirs) do
+    local name = case_dir:match('[^/]+$')
+    T['Parse lua: ' .. name] = function()
+        run_fixture('lua', case_dir)
+    end
 end
 return T

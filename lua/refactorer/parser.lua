@@ -28,7 +28,7 @@ function M.parse()
     -- Quantified patterns produce several matches per node; keep only the
     -- match with the most @remove captures for each snippet node.
     local best = {}
-    for _, match, metadata in query:iter_matches(tree:root(), state.refactor_buf) do
+    for id, match, metadata in query:iter_matches(tree:root(), state.refactor_buf) do
         local snippet
         local n_remove = 0
         for id, nodes in pairs(match) do
@@ -42,7 +42,17 @@ function M.parse()
         end
         if snippet then
             local key = snippet:id()
-            if not best[key] or n_remove > best[key].n_remove then
+            if not best[key] then
+                best[key] = { id=id,snippet = snippet, match = match, metadata = metadata, n_remove = n_remove }
+            elseif not best[key] or n_remove > best[key].n_remove then
+                print("--------start---------")
+                vim.print(best[key].id)
+                vim.print(vim.treesitter.get_node_text(best[key].snippet,state.refactor_buf))
+                print("---------------------")
+                vim.print(id)
+                vim.print(vim.treesitter.get_node_text(snippet,state.refactor_buf))
+                print("--------end---------")
+                assert(false, "we found multiple matches of the same node type")
                 best[key] = { snippet = snippet, match = match, metadata = metadata, n_remove = n_remove }
             end
         end

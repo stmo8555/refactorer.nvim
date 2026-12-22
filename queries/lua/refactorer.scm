@@ -1,18 +1,38 @@
-((function_declaration
-   parameters: (parameters)
-   (comment)* @remove
-   (block)? @remove
-   (comment)* @remove) @snippet
- (#set! body "..."))
+(chunk (comment) @snippet)
 
+(chunk (variable_declaration (assignment_statement
+         (expression_list
+           value: [(string) (number) (identifier) (true) (false)])
+         )) @snippet)
 
-(assignment_statement
-  (variable_list)?
-  (expression_list
-    value: (table_constructor
-             (comment)* @remove
-             (comment)* @remove)
-    )?
-  ) @snippet
+(chunk (assignment_statement
+         (expression_list value: 
+            (table_constructor)? @remove)
+         ) @snippet (#set! body "{...}")) 
 
-(chunk (function_call) @snippet)
+(chunk (variable_declaration (
+        assignment_statement 
+        ( expression_list value: (table_constructor) @remove))) @snippet
+       (#set! body "{...}"))
+
+(chunk (function_declaration
+         parameters: (_)
+        (comment)* @remove
+        (block)? @remove
+        (comment)* @remove) @snippet
+       (#set! body "..."))
+
+(chunk 
+  (variable_declaration
+    (assignment_statement
+      (expression_list
+        (function_definition
+          parameters: (_)
+          (comment)* @remove
+          body: (_)? @remove
+          (comment)* @remove)
+        )
+      )
+    ) @snippet (#set! body "..."))
+
+(chunk (function_call) @snippet (#set! body "{...}"))
