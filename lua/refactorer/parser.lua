@@ -43,14 +43,14 @@ function M.parse()
         if snippet then
             local key = snippet:id()
             if not best[key] then
-                best[key] = { id=id,snippet = snippet, match = match, metadata = metadata, n_remove = n_remove }
+                best[key] = { id = id, snippet = snippet, match = match, metadata = metadata, n_remove = n_remove }
             elseif not best[key] or n_remove > best[key].n_remove then
                 print("--------start---------")
                 vim.print(best[key].id)
-                vim.print(vim.treesitter.get_node_text(best[key].snippet,state.refactor_buf))
+                vim.print(vim.treesitter.get_node_text(best[key].snippet, state.refactor_buf))
                 print("---------------------")
                 vim.print(id)
-                vim.print(vim.treesitter.get_node_text(snippet,state.refactor_buf))
+                vim.print(vim.treesitter.get_node_text(snippet, state.refactor_buf))
                 print("--------end---------")
                 assert(false, "we found multiple matches of the same node type")
                 best[key] = { snippet = snippet, match = match, metadata = metadata, n_remove = n_remove }
@@ -65,6 +65,26 @@ function M.parse()
     table.sort(entries, function(a, b)
         return (a.snippet:start()) < (b.snippet:start())
     end)
+
+    local filtered = {}
+    for i, entry in ipairs(entries) do
+        local s_row, _, e_row, _ = entry.snippet:range()
+        local is_comment = entry.snippet:type() == 'comment'
+        local shadowed = false
+        for j, other in ipairs(entries) do
+            if i ~= j and other.snippet:type() ~= 'comment' then
+                local os, _, oe, _ = other.snippet:range()
+                if os <= s_row and oe >= e_row then
+                    shadowed = true
+                    break
+                end
+            end
+        end
+        if not (is_comment and shadowed) then
+            table.insert(filtered, entry)
+        end
+    end
+    entries = filtered
 
     for _, entry in ipairs(entries) do
         local match = entry.match
