@@ -27,3 +27,4 @@ local lambda_func = function() --comment
 end
 local lambda_func_oneline = function() return 123 end
 local lambda_func_empty = function() end
+local no_eq = MiniTest.expect.no_equality

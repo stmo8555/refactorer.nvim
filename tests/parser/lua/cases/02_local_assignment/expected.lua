@@ -14,3 +14,4 @@ local nav_up = lazy(...)
 local lambda_func = function() ... end
 local lambda_func_oneline = function() ... end
 local lambda_func_empty = function() end
+local no_eq = MiniTest.expect.no_equality
