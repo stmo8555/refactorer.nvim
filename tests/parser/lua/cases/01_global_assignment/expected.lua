@@ -6,6 +6,7 @@ global_var_true = true
 global_var_false = false
 global_var_nil = nil
 global_a, global_b = a, b
+global_bracket, global_c = {...}, true
 M.prev = lazy(...)
 Module.func = function() ... end
 Module.empty_func = function() end

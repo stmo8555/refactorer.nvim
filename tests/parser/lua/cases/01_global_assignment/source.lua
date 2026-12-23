@@ -14,6 +14,10 @@ global_var_true = true    --comment
 global_var_false = false  --comment
 global_var_nil = nil      --comment
 global_a, global_b = a, b
+global_bracket, global_c = {
+    --comment
+    a,b
+}, true
 M.prev = lazy("navigation", "prev", true)
 Module.func = function()
     --comment
