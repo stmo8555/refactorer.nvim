@@ -1,0 +1,11 @@
+global_var_list = {...}
+global_var_table = {...}
+global_var_int = 123
+global_var_string = "123"
+global_var_true = true
+global_var_false = false
+global_var_nil = nil
+global_a, global_b = a, b
+M.prev = lazy(...)
+Module.func = function() ... end
+Module.empty_func = function() end

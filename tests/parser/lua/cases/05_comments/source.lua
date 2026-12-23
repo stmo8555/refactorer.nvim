@@ -1,1 +1,4 @@
--- comment
+--comment
+---@class comments
+---@field commment string
+--comment

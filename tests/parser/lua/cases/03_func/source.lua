@@ -1,12 +1,6 @@
-local lambda_func = function()  --comment
-    local a;
-    --comment
-end
-local lambda_func_oneline = function() return 123 end
-local lambda_func_empty = function() end
 function global_func()
     --comment
-    lambda_func()
+    global_func_oneline()
     --comment
 end
 function global_func_oneline() return 123 end

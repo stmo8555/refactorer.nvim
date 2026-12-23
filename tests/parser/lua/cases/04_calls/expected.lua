@@ -1,2 +1,6 @@
-glob.func()
-local_func()
+a.func()
+a.func(...)
+a.func(...)
+func()
+func(...)
+func(...)
